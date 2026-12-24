@@ -1,16 +1,19 @@
+import { lazy, Suspense } from 'react';
+import { useTranslation } from 'react-i18next';
 import { BrowserRouter, HashRouter, Navigate, Routes, Route, useLocation } from 'react-router-dom';
 import { AnimatePresence } from 'framer-motion';
 import { PageTransition } from '@/components/layout/PageTransition';
 import { Layout } from '@/components/layout/Layout';
 import { Home } from '@/pages/Home';
-import { Models } from '@/pages/Models';
-import { Chat } from '@/pages/Chat';
-import { Memory } from '@/pages/Memory';
-import { Settings } from '@/pages/Settings';
-import { ComputerUse } from '@/pages/ComputerUse';
-import { MathTest } from '@/components/MathTest';
 import { Toaster } from '@/components/ui/toaster';
 import { FirstLaunchGuide } from '@/components/onboarding/FirstLaunchGuide';
+
+const Models = lazy(() => import('@/pages/Models').then(module => ({ default: module.Models })));
+const Chat = lazy(() => import('@/pages/Chat').then(module => ({ default: module.Chat })));
+const Memory = lazy(() => import('@/pages/Memory').then(module => ({ default: module.Memory })));
+const Settings = lazy(() => import('@/pages/Settings').then(module => ({ default: module.Settings })));
+const ComputerUse = lazy(() => import('@/pages/ComputerUse').then(module => ({ default: module.ComputerUse })));
+const MathTest = lazy(() => import('@/components/MathTest').then(module => ({ default: module.MathTest })));
 
 function AnimatedRoutes() {
   const location = useLocation();
@@ -32,12 +35,15 @@ function AnimatedRoutes() {
 }
 
 function App() {
+  const { t } = useTranslation();
   const Router = import.meta.env.VITE_DESKTOP === 'true' ? HashRouter : BrowserRouter;
 
   return (
     <Router>
       <Layout>
-        <AnimatedRoutes />
+        <Suspense fallback={<div role="status" className="p-6">{t('common.loading')}</div>}>
+          <AnimatedRoutes />
+        </Suspense>
       </Layout>
       <FirstLaunchGuide />
       <Toaster />

@@ -226,6 +226,21 @@ async def init_db():
         """)
 
         await db.execute(
+            "CREATE INDEX IF NOT EXISTS idx_messages_history ON messages(conversation_id, created_at)"
+        )
+        await db.execute(
+            "CREATE INDEX IF NOT EXISTS idx_memory_history ON memory(updated_at DESC)"
+        )
+        await db.execute(
+            "CREATE INDEX IF NOT EXISTS idx_computer_use_sessions_history ON computer_use_sessions(updated_at DESC)"
+        )
+        await db.execute(
+            "CREATE INDEX IF NOT EXISTS idx_download_tasks_history ON download_tasks(created_at DESC)"
+        )
+        await db.execute(
+            "CREATE INDEX IF NOT EXISTS idx_conversations_history ON conversations(updated_at DESC)"
+        )
+        await db.execute(
             "CREATE INDEX IF NOT EXISTS idx_computer_use_actions_session ON computer_use_actions(session_id, created_at)"
         )
         await db.execute(

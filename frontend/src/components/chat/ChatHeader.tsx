@@ -11,6 +11,7 @@ import {
 } from '@/components/ui/select';
 import { Loader2, Brain, Wand2, Globe } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import type { HardwareInfo } from '@/services/api';
 import type { Conversation, Message } from '@/types';
 import type { OfficialModel, OfficialModelDetails } from '@/pages/Chat'; // We will export these types later or move them to types
 import { useTranslation } from 'react-i18next';
@@ -30,7 +31,7 @@ interface ChatHeaderProps {
     isStreaming: boolean;
     currentDetails: OfficialModelDetails | null;
     runningModelsDetail: Record<string, { size: number; size_vram: number }>;
-    systemHardware: any | null;
+    systemHardware: HardwareInfo | null;
     isReasoningModel: (modelName: string) => boolean;
     isThinkingEnabled: (modelName: string) => boolean;
     toggleThinking: (modelName: string) => void;

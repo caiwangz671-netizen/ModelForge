@@ -195,13 +195,20 @@ export function Chat() {
 
   // Poll system hardware & running models telemetry every 3 seconds for the header
   useEffect(() => {
-    const poll = () => {
-      fetchSystemHardware();
-      fetchRunningModels();
+    let pending = false;
+    const poll = async () => {
+      if (pending || document.hidden) return;
+      pending = true;
+      await Promise.allSettled([fetchSystemHardware(), fetchRunningModels()]);
+      pending = false;
     };
-    poll();
+    void poll();
     const interval = setInterval(poll, 3000);
-    return () => clearInterval(interval);
+    document.addEventListener('visibilitychange', poll);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', poll);
+    };
   }, [fetchSystemHardware, fetchRunningModels]);
 
   const currentConversationModelInfo = llmModels.find((model) => model.name === currentConversation?.model);

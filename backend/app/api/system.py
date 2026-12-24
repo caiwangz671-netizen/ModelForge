@@ -154,7 +154,7 @@ async def update_settings(request: SettingsUpdate):
 
 
 @router.get("/hardware")
-async def get_hardware_info():
+def get_hardware_info():
     """Detect host hardware: RAM, CPU, GPU (best-effort)"""
     import os
     import platform
@@ -274,7 +274,7 @@ async def get_hardware_info():
             capture_output=True, text=True, timeout=5,
         )
         if result.returncode == 0 and result.stdout.strip():
-            parts = result.stdout.strip().split(",")
+            parts = result.stdout.strip().splitlines()[0].split(",")
             gpu_info = parts[0].strip()
             if len(parts) > 1:
                 gpu_vram_bytes = int(float(parts[1].strip()) * 1024 * 1024)  # MiB -> bytes

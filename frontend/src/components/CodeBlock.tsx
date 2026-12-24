@@ -78,18 +78,23 @@ export function CodeBlock({ code, language = 'text', className }: CodeBlockProps
       return;
     }
     let active = true;
-    import('highlight.js').then((hljs) => {
-      if (!active) return;
+    const highlight = async () => {
       try {
-        const supported = hljs.default.getLanguage(normalizedLang);
-        const result = supported
-          ? hljs.default.highlight(code, { language: normalizedLang, ignoreIllegals: true })
-          : hljs.default.highlightAuto(code);
+        const { default: common } = await import('highlight.js/lib/common');
+        if (!active) return;
+        const hljs = common.getLanguage(normalizedLang)
+          ? common
+          : (await import('highlight.js')).default;
+        if (!active) return;
+        const result = hljs.getLanguage(normalizedLang)
+          ? hljs.highlight(code, { language: normalizedLang, ignoreIllegals: true })
+          : hljs.highlightAuto(code);
         setHighlightedHtml(result.value);
       } catch {
-        setHighlightedHtml(escapeHtml(code));
+        if (active) setHighlightedHtml(escapeHtml(code));
       }
-    });
+    };
+    void highlight();
     return () => { active = false; };
   }, [code, normalizedLang, isPlainText]);
 
