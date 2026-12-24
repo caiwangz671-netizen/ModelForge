@@ -70,6 +70,7 @@ async def init_db():
                 thinking TEXT,
                 tool_calls TEXT,
                 rag_references TEXT,
+                attachments TEXT,
                 created_at REAL NOT NULL,
                 FOREIGN KEY (conversation_id) REFERENCES conversations(id) ON DELETE CASCADE
             )
@@ -78,6 +79,8 @@ async def init_db():
         # Lightweight migration for older databases.
         async with db.execute("PRAGMA table_info(messages)") as cursor:
             message_columns = [row[1] for row in await cursor.fetchall()]
+        if "attachments" not in message_columns:
+            await db.execute("ALTER TABLE messages ADD COLUMN attachments TEXT")
         if "thinking" not in message_columns:
             await db.execute("ALTER TABLE messages ADD COLUMN thinking TEXT")
         if "tool_calls" not in message_columns:

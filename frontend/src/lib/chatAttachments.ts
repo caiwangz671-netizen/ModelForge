@@ -92,7 +92,7 @@ export async function readTextAttachment(file: File): Promise<string> {
   return await file.text();
 }
 
-export async function readImageAttachment(file: File): Promise<string> {
+export async function readImageAttachment(file: Blob): Promise<string> {
   const buffer = await file.arrayBuffer();
   let binary = '';
   const bytes = new Uint8Array(buffer);

@@ -36,6 +36,30 @@ class HistoryTests(unittest.IsolatedAsyncioTestCase):
 
 
 class EndpointTests(unittest.IsolatedAsyncioTestCase):
+    async def test_attachment_reference_survives_reload_and_failed_inference(self):
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch.object(database, "DATABASE_PATH", str(Path(tmp) / "state.db")),
+            patch("app.api.chat.ollama_service.get_model_capabilities", return_value=set()),
+            patch("app.api.chat.memory_service.build_chat_memory_payload", return_value={}),
+            patch("app.api.chat.ollama_service.supports_thinking", side_effect=RuntimeError("offline")),
+        ):
+            await database.init_db()
+            attachment = {"id": "card", "storage_id": "file", "name": "笔记.txt", "kind": "text"}
+            payload = {
+                "conversation_id": "chat",
+                "model": "test",
+                "messages": [{"role": "user", "content": "summarize"}],
+                "attachments": [{**attachment, "text": "full file content"}],
+            }
+            async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+                response = await client.post("/api/chat/completions", json=payload)
+                self.assertIn("offline", response.text)
+                payload["attachments"] = []
+                await client.post("/api/chat/completions", json=payload)
+                history = (await client.get("/api/chat/conversations/chat")).json()["messages"]
+                self.assertEqual([msg["attachments"] for msg in history], [[attachment], []])
+
     async def test_upload_round_trip_and_cleanup(self):
         with tempfile.TemporaryDirectory() as tmp, patch.object(
             database, "DATABASE_PATH", str(Path(tmp) / "state.db")

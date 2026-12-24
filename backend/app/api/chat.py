@@ -93,6 +93,8 @@ class ChatMessage(BaseModel):
 
 
 class ChatAttachment(BaseModel):
+    id: Optional[str] = None
+    storage_id: Optional[str] = None
     kind: Literal["text", "image"]
     name: str
     mime_type: Optional[str] = None
@@ -715,6 +717,7 @@ async def get_conversation(conversation_id: str):
                 msg["thinking"] = ChatService.sanitize_math_markdown(thinking)
             msg["tool_calls"] = _parse_tool_calls(msg.get("tool_calls"))
             msg["rag_references"] = _parse_rag_references(msg.get("rag_references"))
+            msg["attachments"] = _parse_json_dict_list(msg.get("attachments"))
             sanitized_messages.append(msg)
         
         conversation = dict(conversations[0])
@@ -881,14 +884,20 @@ async def chat_completion(request: ChatRequest):
             now = time.time()
             if request.persist_user_message is not False:
                 user_message_id = str(uuid.uuid4())
+                # Keep uploaded bytes on disk. Inline-only API clients have no file reference.
+                attachments = [
+                    item.model_dump(exclude={"text", "data"} if item.storage_id else set(), exclude_none=True)
+                    for item in request.attachments or []
+                ]
                 await execute_insert(
-                    """INSERT INTO messages (id, conversation_id, role, content, created_at)
-                       VALUES (?, ?, ?, ?, ?)""",
+                    """INSERT INTO messages (id, conversation_id, role, content, attachments, created_at)
+                       VALUES (?, ?, ?, ?, ?, ?)""",
                     (
                         user_message_id,
                         conversation_id,
                         "user",
                         display_user_content,
+                        json.dumps(attachments, ensure_ascii=False) if attachments else None,
                         now,
                     ),
                 )

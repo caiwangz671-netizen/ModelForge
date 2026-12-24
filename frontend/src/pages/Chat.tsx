@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Link } from 'react-router-dom';
+import { uploadsApi } from '@/services/api';
 import { useChat } from '@/hooks/useChat';
 import { useAutoModelManager } from '@/hooks/useAutoModelManager';
 import { useTranslation } from 'react-i18next';
@@ -447,10 +448,11 @@ export function Chat() {
                                         : 'border-border/70 bg-background/75 text-foreground dark:bg-muted/25',
                                     )}
                                   >
-                                    {attachment.kind === 'image' && attachment.data && (
+                                    {attachment.kind === 'image' && (attachment.data || attachment.storage_id) && (
                                       <div className="relative aspect-[16/10] w-full overflow-hidden bg-muted">
                                         <img
-                                          src={`data:${attachment.mime_type && !attachment.mime_type.endsWith('/*') ? attachment.mime_type : 'image/png'};base64,${attachment.data}`}
+                                          loading="lazy"
+                                          src={attachment.storage_id ? uploadsApi.getFileUrl(attachment.storage_id) : `data:${attachment.mime_type && !attachment.mime_type.endsWith('/*') ? attachment.mime_type : 'image/png'};base64,${attachment.data}`}
                                           alt={attachment.name}
                                           className="h-full w-full object-cover"
                                         />
@@ -468,7 +470,13 @@ export function Chat() {
                                         )}
                                       </div>
                                       <div className="min-w-0 flex-1">
-                                        <div className="truncate text-xs font-medium">{attachment.name}</div>
+                                        <div className="truncate text-xs font-medium">
+                                          {attachment.storage_id ? (
+                                            <a className="underline" href={uploadsApi.getFileUrl(attachment.storage_id)} download={attachment.name}>
+                                              {attachment.name}
+                                            </a>
+                                          ) : attachment.name}
+                                        </div>
                                         <div className={cn(
                                           'mt-0.5 text-[11px]',
                                           message.role === 'user' ? 'text-primary-foreground/70' : 'text-muted-foreground',

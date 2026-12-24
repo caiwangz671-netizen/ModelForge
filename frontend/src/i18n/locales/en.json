@@ -153,6 +153,7 @@
     "quickActions": "Quick Actions",
     "tabTransfers": "Transfers",
     "liveCatalogBadge": "{{count}} live",
+    "transfersEmptyTitle": "No transfers yet",
     "transfersEmptyDescription": "Start a download from the catalog to monitor real-time progress here.",
     "transfersActiveDescription": "Transfer activity is integrated into the model catalog for a continuous experience.",
     "transfersNoActive": "No active transfers at this time.",
