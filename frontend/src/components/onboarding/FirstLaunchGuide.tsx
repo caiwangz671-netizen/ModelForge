@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
+  type LucideIcon,
   CheckCircle2,
   Download,
   Loader2,
@@ -26,7 +27,7 @@ type StepKey = 'welcome' | 'ollama' | 'features' | 'finish';
 
 interface StepMeta {
   key: StepKey;
-  icon: any;
+  icon: LucideIcon;
   accentClass: string;
 }
 
@@ -74,46 +75,40 @@ export function FirstLaunchGuide() {
   
   const autoInstallTriggered = useRef(false);
 
-  // Check Ollama Health
-  const checkHealth = useCallback(async () => {
-    try {
-      const response = await systemApi.health();
-      const isHealthy = response.data?.ollama?.status === 'healthy';
-      setOllamaReady(isHealthy);
-      return isHealthy;
-    } catch {
-      setOllamaReady(false);
-      return false;
-    }
-  }, []);
-
-  // Poll Install Status
   useEffect(() => {
-    if (!open || ollamaReady === true) return;
+    if (!open) return;
 
-    const timer = setInterval(async () => {
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout>;
+
+    const checkHealth = async () => {
+      const response = await systemApi.health().catch(() => null);
+      const ready = response?.data?.ollama?.status === 'healthy';
+      if (!cancelled) setOllamaReady(ready);
+      return ready;
+    };
+
+    const poll = async () => {
       try {
         const response = await systemApi.getInstallStatus();
+        if (cancelled) return;
         const status = response.data as InstallStatus;
         setInstallStatus(status);
-        
-        if (status.status === 'completed') {
-          void checkHealth();
-        }
-      } catch (e) {
-        console.error('Failed to poll install status', e);
+        if (status.status === 'completed' && await checkHealth()) return;
+      } catch (error) {
+        console.error('Failed to poll install status', error);
       }
-    }, 1000);
+      if (!cancelled) timer = setTimeout(poll, 1000);
+    };
 
-    return () => clearInterval(timer);
-  }, [open, ollamaReady, checkHealth]);
-
-  // Initial Health Check
-  useEffect(() => {
-    if (open) {
-      void checkHealth();
-    }
-  }, [open, checkHealth]);
+    void checkHealth().then(ready => {
+      if (!cancelled && !ready) timer = setTimeout(poll, 1000);
+    });
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [open]);
 
   // Handle Automatic Install Trigger
   useEffect(() => {
@@ -141,11 +136,11 @@ export function FirstLaunchGuide() {
     const handleOpen = () => {
       setCurrentStep(0);
       setOpen(true);
-      void checkHealth();
+      if (!open) setOllamaReady(null);
     };
     window.addEventListener(FIRST_LAUNCH_GUIDE_OPEN_EVENT, handleOpen);
     return () => window.removeEventListener(FIRST_LAUNCH_GUIDE_OPEN_EVENT, handleOpen);
-  }, [checkHealth]);
+  }, [open]);
 
   const activeStep = STEPS[currentStep];
 

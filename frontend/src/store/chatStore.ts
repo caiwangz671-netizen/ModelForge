@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { chatApi } from '@/services/api';
-import { buildAttachmentDisplayContent } from '@/lib/chatAttachments';
+import { chatApi, uploadsApi } from '@/services/api';
+import { buildAttachmentDisplayContent, readImageAttachment } from '@/lib/chatAttachments';
 import type { ChatAttachment, Conversation, Message, RagReference, ToolCall, ToolCallType, UsageStats } from '@/types';
 
 function normalizeToolType(rawType: unknown): ToolCallType {
@@ -72,33 +72,13 @@ function normalizeMessage(raw: unknown): Message | null {
   };
 }
 
-function mergeAttachmentsIntoMessages(
-  targetMessages: Message[],
-  sourceMessages: Message[],
-): Message[] {
-  if (!targetMessages.length || !sourceMessages.length) return targetMessages;
+async function restoreAttachment(attachment: ChatAttachment, signal: AbortSignal): Promise<ChatAttachment> {
+  if (!attachment.storage_id || attachment.data != null || attachment.text != null) return attachment;
 
-  const sourceUsersWithAttachments = sourceMessages
-    .filter((message) => message.role === 'user' && Array.isArray(message.attachments) && message.attachments.length > 0);
-  if (sourceUsersWithAttachments.length === 0) {
-    return targetMessages;
-  }
-
-  const merged = [...targetMessages];
-  let sourcePointer = sourceUsersWithAttachments.length - 1;
-
-  for (let index = merged.length - 1; index >= 0 && sourcePointer >= 0; index -= 1) {
-    if (merged[index].role !== 'user') continue;
-    const attachments = sourceUsersWithAttachments[sourcePointer]?.attachments;
-    if (!attachments || attachments.length === 0) continue;
-    merged[index] = {
-      ...merged[index],
-      attachments,
-    };
-    sourcePointer -= 1;
-  }
-
-  return merged;
+  const response = await fetch(uploadsApi.getFileUrl(attachment.storage_id), { signal });
+  if (!response.ok) throw new Error(`Failed to load attachment: ${attachment.name}`);
+  if (attachment.kind === 'text') return { ...attachment, text: await response.text() };
+  return { ...attachment, data: await readImageAttachment(await response.blob()) };
 }
 
 function normalizeConversation(raw: unknown): Conversation | null {
@@ -430,14 +410,18 @@ export const useChatStore = create<ChatState>()(
             streamAbortController.abort();
           }
           streamAbortController = new AbortController();
+          const { signal } = streamAbortController;
+          const resolvedAttachments = await Promise.all(
+            attachments.map(attachment => restoreAttachment(attachment, signal)),
+          );
 
           const response = await chatApi.chat({
             model,
             messages: apiMessages,
             conversation_id: currentConversation?.id,
             ...options,
-            attachments,
-          }, streamAbortController.signal);
+            attachments: resolvedAttachments,
+          }, signal);
 
           if (!response.ok) {
             const errorText = await response.text();
@@ -622,10 +606,7 @@ export const useChatStore = create<ChatState>()(
               const latest = await chatApi.getConversation(resolvedConversationId);
               const normalized = normalizeConversation(latest.data);
               if (normalized) {
-                const mergedMessages = mergeAttachmentsIntoMessages(
-                  normalized.messages || [],
-                  nextMessages,
-                );
+                const mergedMessages = [...(normalized.messages || [])];
                 // DB doesn't store usage_stats — carry it over from the in-memory
                 // assistant message so the verbose stats row keeps showing.
                 if (usageStats) {

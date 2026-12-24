@@ -54,7 +54,7 @@ export function useModels() {
 
     useEffect(() => {
         modelStore.fetchModels();
-        modelStore.fetchLibraryModels(true);
+        modelStore.fetchLibraryModels();
         modelStore.fetchRunningModels();
         modelStore.fetchResidencyStatus();
         fetchTasks();
@@ -65,7 +65,7 @@ export function useModels() {
         }, 5000);
 
         const libraryRefreshTimer = setInterval(() => {
-            modelStore.fetchLibraryModels(true);
+            if (!document.hidden) modelStore.fetchLibraryModels();
         }, 60000);
 
         return () => {

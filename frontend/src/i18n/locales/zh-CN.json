@@ -153,6 +153,7 @@
     "quickActions": "快捷动作",
     "tabTransfers": "传输",
     "liveCatalogBadge": "实时目录 {{count}}",
+    "transfersEmptyTitle": "暂无传输任务",
     "transfersEmptyDescription": "从模型库发起下载后，您可以在此处跟踪所有实时进度。",
     "transfersActiveDescription": "下载进度将直接集成在模型目录中，提供无缝的体验。",
     "transfersNoActive": "当前暂无活跃的传输任务。",

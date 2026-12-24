@@ -90,11 +90,12 @@ export function Home() {
     setIsRefreshing(true);
 
     try {
-      const [healthResult, hardwareResult] = await Promise.allSettled([
+      const [healthResult, hardwareResult, computerUseStatusResult, computerUseSessionsResult] = await Promise.allSettled([
         systemApi.health(),
         systemApi.hardware(),
+        computerUseApi.status(),
+        computerUseApi.listSessions(),
       ]);
-      const computerUseResult = await Promise.allSettled([computerUseApi.status(), computerUseApi.listSessions()]);
 
       if (healthResult.status === 'fulfilled') {
         setHealth(healthResult.value.data as SystemHealthPayload);
@@ -111,13 +112,11 @@ export function Home() {
         setHardware(null);
       }
 
-      const computerUseStatusResult = computerUseResult[0];
       if (computerUseStatusResult.status === 'fulfilled') {
         setComputerUseStatus(computerUseStatusResult.value.data as ComputerUseStatusPayload);
       } else {
         setComputerUseStatus(null);
       }
-      const computerUseSessionsResult = computerUseResult[1];
       if (computerUseSessionsResult.status === 'fulfilled') {
         setComputerSessions(Array.isArray(computerUseSessionsResult.value.data) ? computerUseSessionsResult.value.data as ComputerUseSessionListItem[] : []);
       } else {

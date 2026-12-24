@@ -159,7 +159,7 @@ export const uploadsApi = {
     });
   },
   getMetadata: (id: string) => api.get(`/uploads/${id}`),
-  getFileUrl: (id: string) => `${API_BASE_URL}/uploads/${id}/file`,
+  getFileUrl: (id: string) => `${API_BASE_URL}/uploads/${encodeURIComponent(id)}/file`,
 };
 
 // Hardware info type

@@ -1,7 +1,9 @@
 """Uploads API routes"""
 from fastapi import APIRouter, HTTPException, UploadFile, File
 from fastapi.responses import FileResponse
+from starlette.concurrency import run_in_threadpool
 import os
+import shutil
 import time
 import uuid
 from pathlib import Path
@@ -16,9 +18,16 @@ def get_upload_dir() -> Path:
     upload_dir.mkdir(parents=True, exist_ok=True)
     return upload_dir
 
+def _save_upload(file: UploadFile, path: Path) -> int:
+    with path.open("wb") as output:
+        shutil.copyfileobj(file.file, output, length=1024 * 1024)
+        return output.tell()
+
+
 @router.post("")
 async def upload_file(file: UploadFile = File(...)):
     """Upload a file and record in database"""
+    storage_path = None
     try:
         upload_id = str(uuid.uuid4())
         upload_dir = get_upload_dir()
@@ -28,12 +37,7 @@ async def upload_file(file: UploadFile = File(...)):
         storage_filename = f"{upload_id}{ext}"
         storage_path = upload_dir / storage_filename
         
-        # Save file to disk
-        content = await file.read()
-        size = len(content)
-        
-        with open(storage_path, "wb") as f:
-            f.write(content)
+        size = await run_in_threadpool(_save_upload, file, storage_path)
             
         # Record in database
         now = time.time()
@@ -51,6 +55,8 @@ async def upload_file(file: UploadFile = File(...)):
             "url": f"/api/uploads/{upload_id}/file"
         }
     except Exception as e:
+        if storage_path is not None:
+            storage_path.unlink(missing_ok=True)
         raise HTTPException(status_code=500, detail=str(e))
 
 @router.get("/{upload_id}/file")

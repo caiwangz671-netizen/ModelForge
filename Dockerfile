@@ -6,7 +6,7 @@ WORKDIR /app/frontend
 COPY frontend/package*.json ./
 RUN npm ci
 COPY frontend/ ./
-RUN npm run build
+RUN VITE_API_URL=/api npm run build
 
 # Backend stage
 FROM python:3.11-slim AS backend
@@ -29,11 +29,12 @@ COPY backend/ ./backend/
 COPY --from=frontend-builder /app/frontend/dist ./frontend/dist
 
 # Environment variables
-ENV PYTHONPATH=/app
+ENV PYTHONPATH=/app/backend
+ENV MODELFORGE_WEB_ROOT=/app/frontend/dist
 ENV PORT=8000
 
 # Expose port
 EXPOSE 8000
 
 # Start command
-CMD ["python", "-m", "uvicorn", "backend.app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["python", "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]

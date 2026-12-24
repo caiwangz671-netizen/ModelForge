@@ -1,7 +1,12 @@
 """
 ModelForge Backend - FastAPI Application
 """
+import os
+from pathlib import Path
+
 from fastapi import FastAPI
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
 
@@ -54,6 +59,19 @@ app.include_router(uploads.router, prefix="/api/uploads", tags=["uploads"])
 async def health_check():
     """Health check endpoint"""
     return {"status": "healthy", "version": "1.1.1"}
+
+
+def serve_frontend(application: FastAPI, root: Path) -> None:
+    def index():
+        return FileResponse(root / "index.html")
+
+    for route in ("/", "/models", "/chat", "/downloads", "/memory", "/settings", "/computer-use", "/test/math"):
+        application.add_api_route(route, index, include_in_schema=False)
+    application.mount("/", StaticFiles(directory=root), name="frontend")
+
+
+if web_root := os.getenv("MODELFORGE_WEB_ROOT"):
+    serve_frontend(app, Path(web_root))
 
 
 if __name__ == "__main__":
